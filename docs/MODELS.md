@@ -60,6 +60,7 @@ and free of licence trouble.
 | [Poly Pizza](https://poly.pizza) | Thousands of single low-poly models. Search by word | CC0 or CC-BY (shown per model) | No |
 | [Poly Haven](https://polyhaven.com/models) | Realistic models, textures and skies. Heavy: check the triangle count | CC0 | No |
 | [ambientCG](https://ambientcg.com) | Textures and materials | CC0 | No |
+| [Blend Swap](https://www.blendswap.com) | `.blend` files of every kind. The models in this kit come from here. Often heavy: export with care | CC0 or CC-BY (shown per file) | Yes. Ask an adult |
 | [OpenGameArt](https://opengameart.org) | Models, sounds and music from many makers. Quality differs | Differs per item | No |
 | [Sketchfab](https://sketchfab.com) | Very large. Turn on the "Downloadable" filter | Differs per model | Yes. Ask an adult |
 | [Mixamo](https://www.mixamo.com) | Characters and hundreds of animations (FBX) | Free to use in your game. Do not share the raw files | Yes. Ask an adult |
@@ -129,8 +130,8 @@ The scripts run Blender without its window. On a Mac:
 ```
 
 On Windows and Linux, replace the first part with the path to your Blender program.
-The source `.blend` files are large and are not in the repository. See [CREDITS.md](../CREDITS.md).
-The scripts are still useful to read: they show the method for your own models.
+The source `.blend` files are large and are not in the repository. [CREDITS.md](../CREDITS.md) has
+the download links. The scripts are also useful to read: they show the method for your own models.
 
 ## Make your own
 
