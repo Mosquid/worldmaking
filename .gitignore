@@ -1,0 +1,7 @@
+node_modules
+dist
+.DS_Store
+
+# Blender source files: large (one is over 60 MB) and under their makers' licences. See CREDITS.md.
+*.blend
+*.blend1

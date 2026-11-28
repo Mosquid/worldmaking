@@ -1,0 +1,17 @@
+{
+  "name": "worldmaking",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "export-character": "/Applications/Blender.app/Contents/MacOS/Blender -b \"Full Body Practice Rig for Blender.blend\" --python tools/export_character.py"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  }
+}
