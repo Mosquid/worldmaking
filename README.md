@@ -2,6 +2,8 @@
 
 A starter kit for your own open-world game. It runs in the browser.
 
+![The character stands in a field of grass and flowers. A counter shows 4 mushrooms.](docs/screenshot.webp)
+
 You start with a character who walks, runs and jumps through an endless field of grass and
 flowers, and collects glowing mushrooms. The rest is yours to make.
 
