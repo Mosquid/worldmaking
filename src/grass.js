@@ -11,6 +11,7 @@ import * as THREE from 'three';
 // particles, which glTF cannot hold, so the blades are made here.
 
 const SEGMENTS = 4;
+const MAX_CLEARINGS = 4; // how many circles without grass the shader checks
 
 function bladeGeometry() {
   // A tapered strip from y = 0 to y = 1, width 1 at the base, closing to a point.
@@ -36,8 +37,10 @@ function bladeGeometry() {
 
 const vertexShader = /* glsl */ `
   #include <fog_pars_vertex>
+  #define MAX_CLEARINGS ${MAX_CLEARINGS}
   uniform float uTime;
   uniform vec3 uPlayer;
+  uniform vec3 uClear[MAX_CLEARINGS]; // circles with no grass: x, z, radius
   uniform float uSize;
   uniform float uWidth;
   uniform float uWind;
@@ -51,6 +54,10 @@ const vertexShader = /* glsl */ `
     vec2 base = uPlayer.xz + rel;
     float fade = 1.0 - smoothstep(uSize * 0.32, uSize * 0.5, length(rel));
     float h = aParams.x * fade;
+    // Blades inside a clearing have no height, so nothing grows through the play elements.
+    for (int i = 0; i < MAX_CLEARINGS; i++) {
+      h *= smoothstep(uClear[i].z, uClear[i].z + 0.15, length(base - uClear[i].xy));
+    }
     float y = position.y;
 
     float c = cos(aParams.y), s = sin(aParams.y);
@@ -137,12 +144,15 @@ function grassLayer({ count, size, height, heightVar, width, base, tip, uniforms
   return mesh;
 }
 
-export function createGrass({ size = 28, density = 1 } = {}) {
+// clearings: a list of circles { x, z, radius } (metres) where no grass grows.
+export function createGrass({ size = 28, density = 1, clearings = [] } = {}) {
   // Shared by both layers, so one update moves everything.
   const uniforms = {
     uTime: { value: 0 },
     uPlayer: { value: new THREE.Vector3() },
     uWind: { value: 1 },
+    // Unused places get radius -1, which clears nothing.
+    uClear: { value: Array.from({ length: MAX_CLEARINGS }, (_, i) => clearings[i] ? new THREE.Vector3(clearings[i].x, clearings[i].z, clearings[i].radius) : new THREE.Vector3(0, 0, -1)) },
   };
   const group = new THREE.Group();
   group.add(

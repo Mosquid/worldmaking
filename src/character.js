@@ -5,6 +5,7 @@ const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 const { clamp, lerp, damp } = THREE.MathUtils;
+const STEP_DOWN = 0.2; // metres; a smaller drop in the floor is a step, a bigger one is a fall
 
 // Gait tuning. Each pair is [walk value, run value]; the gait blends between them by speed.
 // Angles are radians, distances are metres. main.js shows these values as sliders.
@@ -132,7 +133,17 @@ export async function loadCharacter(url) {
     crouchTime = 0;
   }
 
-  function updateJump(dt) {
+  // floor: how high the ground is under the feet (0 on the grass, higher on a platform).
+  function updateJump(dt, floor) {
+    // Walking on the ground: follow small changes in the floor (steps, ramps, the slide).
+    // A bigger drop (the edge of a platform) makes you fall.
+    if (jumpState === 'ground') {
+      if (height - floor < STEP_DOWN) height = floor;
+      else {
+        jumpState = 'air';
+        vy = 0;
+      }
+    }
     if (jumpState === 'crouch') {
       crouchTime += dt;
       if (crouchTime >= gait.jumpCrouch) {
@@ -142,8 +153,8 @@ export async function loadCharacter(url) {
     } else if (jumpState === 'air') {
       vy -= gait.gravity * dt;
       height += vy * dt;
-      if (height <= 0) {
-        height = 0;
+      if (height <= floor) {
+        height = floor;
         // A harder landing squashes deeper.
         springs.squash.v += Math.min(-vy, 12) * gait.landingSquash;
         jumpState = 'ground';
@@ -172,9 +183,10 @@ export async function loadCharacter(url) {
   }
 
   // speed: horizontal speed in m/s. turnRate: yaw speed in rad/s. dt: seconds.
-  function update(dt, speed, turnRate = 0) {
+  // floor: height of the ground under the feet in metres.
+  function update(dt, speed, turnRate = 0, floor = 0) {
     time += dt;
-    const squash = updateJump(dt);
+    const squash = updateJump(dt, floor);
     const grounded = 1 - air;
 
     // Turning on the spot still takes steps: count the turn as some ground speed for the legs.

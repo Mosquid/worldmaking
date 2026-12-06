@@ -111,7 +111,7 @@ A week later you will not remember where it came from.
 Blender is free: [blender.org](https://www.blender.org). Export with
 **File → Export → glTF 2.0** and pick the format **glTF Binary (.glb)**.
 
-Blender can do much more than glTF can hold. This kit has three real examples.
+Blender can do much more than glTF can hold. This kit has four real examples.
 Each script in `tools/` works around one of them.
 
 | Blender feature | What happens on export | Example in this kit |
@@ -122,6 +122,7 @@ Each script in `tools/` works around one of them.
 | Control rigs (Rigify) | The export contains hundreds of helper bones and a broken bone order | `tools/export_character.py` keeps only the "DEF" bones and repairs their parents |
 | Z is up in Blender | glTF has Y up. The exporter converts if "+Y Up" is on (the default) | All three scripts |
 | Object scale and rotation | Wrong size or direction in the game if you did not apply them (Ctrl+A → All Transforms) | The mushroom script applies them |
+| Many objects joined into one mesh | You get all of them, or you must cut out the one you want | The playground file has nine play elements in one mesh. `tools/export_playground.py` keeps only the loose parts inside one element's box. Add a box to `PIECES` to export another element. `MOVING` splits off a part that moves (the seesaw plank) |
 
 The scripts run Blender without its window. On a Mac:
 

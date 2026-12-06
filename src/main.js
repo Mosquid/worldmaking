@@ -6,6 +6,9 @@ import { createGaitPanel } from './gaitPanel.js';
 import { createGrass } from './grass.js';
 import { createFlowers } from './flowers.js';
 import { createMushrooms } from './mushrooms.js';
+import { createCarousel } from './carousel.js';
+import { createTower } from './tower.js';
+import { createSeesaw } from './seesaw.js';
 
 const TURN_RATE = 10; // how fast the heading closes on the input direction
 const MAX_TURN_SPEED = 7; // rad/s, about 0.45 s for a 180° turn
@@ -53,7 +56,15 @@ shadowCatcher.position.y = 0.002;
 shadowCatcher.receiveShadow = true;
 scene.add(shadowCatcher);
 
-const grass = createGrass();
+// Where the play elements stand (metres). Grass, flowers and mushrooms keep out of these circles.
+const carouselSpot = { x: 2.5, z: 5, radius: 1.1 };
+// Turned half a turn (rotation in radians), so the slide comes down towards the start point.
+const towerSpot = { x: -4, z: 10, radius: 3.7, rotation: Math.PI };
+// Turned a quarter turn, so you see it from the side at the start.
+const seesawSpot = { x: 3, z: 9.5, radius: 1.7, rotation: Math.PI / 2 };
+const clearings = [carouselSpot, towerSpot, seesawSpot];
+
+const grass = createGrass({ clearings });
 scene.add(grass.group);
 
 const counter = document.getElementById('counter');
@@ -66,12 +77,15 @@ function showCount(n) {
   counter.classList.add('bump');
 }
 
-const [character, flowers, mushrooms] = await Promise.all([
+const [character, flowers, mushrooms, carousel, tower, seesaw] = await Promise.all([
   loadCharacter('/models/character.glb'),
-  createFlowers('/models/flowers.glb'),
-  createMushrooms('/models/mushroom.glb', { onCollect: showCount }),
+  createFlowers('/models/flowers.glb', { clearings }),
+  createMushrooms('/models/mushroom.glb', { clearings, onCollect: showCount }),
+  createCarousel('/models/carousel.glb', carouselSpot),
+  createTower('/models/tower.glb', towerSpot),
+  createSeesaw('/models/seesaw.glb', seesawSpot),
 ]);
-scene.add(flowers.group, mushrooms.group);
+scene.add(flowers.group, mushrooms.group, carousel.group, tower.group, seesaw.group);
 scene.add(character.root);
 createGaitPanel(gait);
 
@@ -82,6 +96,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     if (!e.repeat) character.jump();
   }
+  if (e.code === 'KeyE' && !e.repeat) carousel.push(character.root.position, character.root.rotation.y);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -97,6 +112,7 @@ const move = new THREE.Vector3();
 const posLabel = document.getElementById('pos');
 const clock = new THREE.Clock();
 let speed = 0;
+let cameraFloor = 0; // follows the floor height smoothly, so the camera rises when you climb but not when you jump
 
 function readInput() {
   const f = (keys.has('KeyW') || keys.has('ArrowUp')) - (keys.has('KeyS') || keys.has('ArrowDown'));
@@ -135,14 +151,24 @@ renderer.setAnimationLoop(() => {
   const before = player.position.clone();
   player.position.x += Math.sin(player.rotation.y) * step;
   player.position.z += Math.cos(player.rotation.y) * step;
+  // Spins the merry-go-round, carries a rider, and keeps the player out of its rail.
+  carousel.update(dt, player);
+  // Walls, rails and the slide of the play house.
+  tower.update(dt, player, before);
+  // Tips the seesaw towards your weight.
+  seesaw.update(dt, player, before);
+  const floor = Math.max(carousel.floorAt(player.position), tower.floorAt(player.position), seesaw.floorAt(player.position));
 
   // The camera follows the player but keeps its orbit offset.
   const delta = player.position.clone().sub(before);
+  const nextFloor = THREE.MathUtils.damp(cameraFloor, floor, 4, dt);
+  delta.y = nextFloor - cameraFloor;
+  cameraFloor = nextFloor;
   camera.position.add(delta);
-  controls.target.set(player.position.x, 1, player.position.z);
+  controls.target.set(player.position.x, 1 + cameraFloor, player.position.z);
   controls.update();
 
-  character.update(dt, speed, turnRate);
+  character.update(dt, speed, turnRate, floor);
   ground.follow(player.position);
   grass.update(clock.elapsedTime, player.position);
   flowers.update(clock.elapsedTime, player.position);

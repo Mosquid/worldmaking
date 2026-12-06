@@ -26,9 +26,9 @@ the ground and grass follow you, and fog hides where they end.
 | --- | --- | --- | --- |
 | A bigger world | Streaming, chunks | The world is already endless. It is only empty. The real request is "more things to find" | — |
 | See further | Draw distance | Fog ends at 24 m because the grass ends at 14 m. Push the fog back and you see the bare edge. You must draw more grass (slower) or add far scenery | S to try, M to do well |
-| Hills and mountains | Heightmap terrain | Everything assumes flat ground at y = 0: character, grass, flowers, mushrooms, shadow. Each one must ask "how high is the ground here?" | L |
+| Hills and mountains | Heightmap terrain | Everything assumes flat ground at y = 0: character, grass, flowers, mushrooms, shadow. Each one must ask "how high is the ground here?" The character already can: see `floorAt()` in `src/carousel.js` and `src/tower.js` | L |
 | Trees, rocks, houses | Props, instancing | Easy to place a few. For many, use instancing and place them by hash, like the mushrooms. They are not solid until you add collision | M |
-| Things you cannot walk through | Collision detection | Nothing is solid now. Circles around objects are simple (M). Walls, slopes and stairs need a physics library such as Rapier, and the movement code must change (L) | M to L |
+| Things you cannot walk through | Collision detection | Only the play elements are solid now: a circle (`update()` in `src/carousel.js`) and rectangles with heights for floors, ramps and walls (`SURFACES` in `src/tower.js`). More of these is Medium. Turned shapes, round shapes and a body instead of one point need a physics library such as Rapier, and the movement code must change (L) | M to L |
 | Water | Shaders, transparency | A flat blue plane is S. Waves and reflections are a shader project. Swimming is new movement code and new poses | S to L |
 | Day and night | Lighting | Change the sun colour, sky colour and fog colour over time. The fog colour must always match the sky, or the edge shows | M |
 | Weather | Particles | Rain is thousands of small things: use instancing. It must follow the player like the grass does | M |

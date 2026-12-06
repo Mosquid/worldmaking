@@ -78,7 +78,7 @@ async function loadTemplate(url) {
   return { template, stemMaterial };
 }
 
-export async function createMushrooms(url, { cellSize = 10, radius = 4, onCollect } = {}) {
+export async function createMushrooms(url, { cellSize = 10, radius = 4, clearings = [], onCollect } = {}) {
   const { template, stemMaterial } = await loadTemplate(url);
   const group = new THREE.Group();
   const live = new Map(); // cell key -> { root, x, z, pop }
@@ -89,6 +89,8 @@ export async function createMushrooms(url, { cellSize = 10, radius = 4, onCollec
     const margin = 1;
     const px = ix * cellSize + margin + hash(ix, iz, 1) * (cellSize - 2 * margin);
     const pz = iz * cellSize + margin + hash(ix, iz, 2) * (cellSize - 2 * margin);
+    // A mushroom inside a clearing would grow through a play element: this cell gets none.
+    if (clearings.some((c) => Math.hypot(px - c.x, pz - c.z) < c.radius + 0.3)) return;
     const inner = template.clone();
     const root = new THREE.Group();
     root.add(inner);

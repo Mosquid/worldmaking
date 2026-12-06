@@ -5,8 +5,9 @@ Add a line on the day you add an asset.
 
 ## Models
 
-All three models come from [Blend Swap](https://www.blendswap.com) under a Creative Commons
+All models come from [Blend Swap](https://www.blendswap.com). Most are under a Creative Commons
 Attribution (CC-BY) licence. That licence permits use and changes, if the maker gets credit.
+The merry-go-round, the slide tower and the seesaw are under CC0, which needs no credit. We give it anyway.
 Thank you to the makers.
 
 | File in the game | Original work | Maker | Licence | What this kit changed |
@@ -14,6 +15,9 @@ Thank you to the makers.
 | `public/models/character.glb` | [Full Body Practice Rig for Blender](https://www.blendswap.com/blend/26941) | tay | CC-BY | Kept the body mesh and the deform bones only. Repaired the bone parents. Removed the materials |
 | `public/models/mushroom.glb` | [Procedural Mushroom Material](http://www.blendswap.com/blends/view/90877) | MonkeyBC | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Lowered the subdivision level. Replaced the procedural material with plain colours. The game paints the cap with code |
 | `public/models/flowers.glb` | [Grassy Field](http://www.blendswap.com/blends/view/18419) | metalix | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Kept the three flower meshes only. The grass in the game is new code that follows the sizes and colours of the original |
+| `public/models/carousel.glb` | [Playground](http://www.blendswap.com/blends/view/91028) (Blend #91028) | Not named in the downloaded licence file | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Kept the merry-go-round only (one of nine play elements). Replaced the materials with plain colours |
+| `public/models/tower.glb` | [Playground](http://www.blendswap.com/blends/view/91028) (Blend #91028) | Not named in the downloaded licence file | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Kept the play house with the slide only. Replaced the materials with plain colours |
+| `public/models/seesaw.glb` | [Playground](http://www.blendswap.com/blends/view/91028) (Blend #91028) | Not named in the downloaded licence file | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Kept the seesaw only. Made the plank a separate part and turned it level. Replaced the materials with plain colours |
 
 The scripts in `tools/` made these files from the original `.blend` files.
 The `.blend` files are not in the repository (`.gitignore` excludes them): one is larger than 60 MB.

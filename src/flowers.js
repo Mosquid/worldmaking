@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // The three flowers from grass.blend, scattered in a patch that wraps around the player
 // like the grass. There are few of them, so the wrap runs on the CPU each frame.
-export async function createFlowers(url, { size = 28, count = 260 } = {}) {
+export async function createFlowers(url, { size = 28, count = 260, clearings = [] } = {}) {
   const gltf = await new GLTFLoader().loadAsync(url);
   gltf.scene.updateMatrixWorld(true);
 
@@ -64,7 +64,9 @@ export async function createFlowers(url, { size = 28, count = 260 } = {}) {
       for (const f of flowers) {
         pos.set(wrap(f.x, player.x), 0, wrap(f.z, player.z));
         const dist = Math.hypot(pos.x - player.x, pos.z - player.z);
-        const fade = 1 - THREE.MathUtils.smoothstep(dist, size * 0.32, size * 0.5);
+        // No flowers inside a clearing (where a play element stands).
+        const inClearing = clearings.some((c) => Math.hypot(pos.x - c.x, pos.z - c.z) < c.radius);
+        const fade = inClearing ? 0 : 1 - THREE.MathUtils.smoothstep(dist, size * 0.32, size * 0.5);
         const sway = Math.sin(time * 1.3 + pos.x * 0.25 + pos.z * 0.15 + f.sway * 0.3) * 0.12;
         e.set(sway * 0.6, f.yaw, sway, 'YXZ');
         q.setFromEuler(e);
