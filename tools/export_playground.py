@@ -16,6 +16,7 @@ PIECES = {
     'carousel': (3.9, 6.3, -4.5, -2.1),  # the merry-go-round, 2 m wide
     'tower': (-0.5, 3.9, -2.95, 3.65),  # the play house with the slide and two sets of steps
     'seesaw': (0.4, 1.4, -6.6, -3.2),  # the plank is 3 m long
+    'springrider': (2.45, 3.75, -5.35, -4.75),  # the little motorbike on a spring
 }
 
 # A part that moves in the game gets its own object, named "<piece>_<part>". It is turned
@@ -27,6 +28,12 @@ MOVING = {
         static=lambda lo, hi: hi.z < 0.48 and lo.y > -5.25 and hi.y < -4.6,  # the stand and its axle
         pivot=Vector((0.875, -4.915, 0.445)),  # the middle of the axle
         tilt=math.atan2(0.66, 2.94),  # the plank rises 0.66 m over its 2.94 m length
+    ),
+    'springrider': dict(
+        part='body',
+        static=lambda lo, hi: hi.z < 0.03,  # only the plate on the ground stays still
+        pivot=Vector((3.11, -5.048, 0.022)),  # the bottom of the spring
+        tilt=0,
     ),
 }
 name = sys.argv[sys.argv.index('--') + 1]

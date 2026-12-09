@@ -117,6 +117,7 @@ A small three.js game. It runs in the browser with Vite. There is no game engine
 | `src/carousel.js` | One merry-go-round at a fixed spot. E pushes it to spin. Jump over the rail to ride it |
 | `src/tower.js` | The play house with two ladders and a slide. Rectangles with heights make the floors, walls and rails |
 | `src/seesaw.js` | A seesaw for one player: the plank tips towards the end you stand on |
+| `src/springRider.js` | A little motorbike on a spring. Jump onto the seat, then the move keys rock it |
 | `public/models/*.glb` | The models that the game loads |
 | `tools/*.py` | Blender scripts that export `.blend` files to `.glb` |
 
@@ -125,7 +126,7 @@ Facts that decide how hard a request is:
 - **Units are metres. Y is up. The character faces +Z.**
 - **The ground is flat at y = 0.** Grass, flowers, mushrooms and shadow all assume this.
   The character can stand higher: `character.update()` takes a `floor` height, which
-  `floorAt()` in `carousel.js`, `tower.js` and `seesaw.js` gives (up to 1.65 m on the tower deck, 0 on the grass).
+  `floorAt()` in `carousel.js`, `tower.js`, `seesaw.js` and `springRider.js` gives (up to 1.65 m on the tower deck, 0 on the grass).
   The character walks up a change of less than 0.3 m and falls at a bigger drop.
 - **The world is endless by a trick.** Nothing is stored. Ground and grass follow the player.
   Mushrooms come from a hash of their cell, so the same cell always gives the same mushroom.
@@ -133,11 +134,12 @@ Facts that decide how hard a request is:
   A longer view distance means more things to draw.
 - **Almost nothing is solid.** Only the play elements are: a circle around the merry-go-round
   (`update()` in `src/carousel.js`), rectangles for the tower (`SURFACES` in `src/tower.js`)
-  and the seesaw plank (`src/seesaw.js`).
+  the seesaw plank (`src/seesaw.js`) and the spring rider (`src/springRider.js`).
   Rails stop the player only below the rail top, so a jump goes over them.
   The code checks one point between the feet, not the whole body. The mushroom pickup is a distance check.
 - **Clearings.** `clearings` in `main.js` is a list of circles, one for each play element. Grass,
   flowers and mushrooms keep out of them. The grass shader checks at most `MAX_CLEARINGS` (4, in `grass.js`).
+  All 4 are in use: raise it before you add a fifth play element.
 - **Nothing is saved.** The collected mushrooms are forgotten on reload.
 - **The character has no animation clips.** `character.js` rotates bones by name (`DEF-thigh.L` and so on).
   A different character model has different bone names and will not work without changes.

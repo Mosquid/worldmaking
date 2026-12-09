@@ -9,6 +9,7 @@ import { createMushrooms } from './mushrooms.js';
 import { createCarousel } from './carousel.js';
 import { createTower } from './tower.js';
 import { createSeesaw } from './seesaw.js';
+import { createSpringRider } from './springRider.js';
 
 const TURN_RATE = 10; // how fast the heading closes on the input direction
 const MAX_TURN_SPEED = 7; // rad/s, about 0.45 s for a 180° turn
@@ -62,7 +63,9 @@ const carouselSpot = { x: 2.5, z: 5, radius: 1.1 };
 const towerSpot = { x: -4, z: 10, radius: 3.7, rotation: Math.PI };
 // Turned a quarter turn, so you see it from the side at the start.
 const seesawSpot = { x: 3, z: 9.5, radius: 1.7, rotation: Math.PI / 2 };
-const clearings = [carouselSpot, towerSpot, seesawSpot];
+// Turned half a turn, so its front points to the right at the start.
+const springRiderSpot = { x: 0.5, z: 7.5, radius: 0.8, rotation: Math.PI };
+const clearings = [carouselSpot, towerSpot, seesawSpot, springRiderSpot];
 
 const grass = createGrass({ clearings });
 scene.add(grass.group);
@@ -77,15 +80,16 @@ function showCount(n) {
   counter.classList.add('bump');
 }
 
-const [character, flowers, mushrooms, carousel, tower, seesaw] = await Promise.all([
+const [character, flowers, mushrooms, carousel, tower, seesaw, springRider] = await Promise.all([
   loadCharacter('/models/character.glb'),
   createFlowers('/models/flowers.glb', { clearings }),
   createMushrooms('/models/mushroom.glb', { clearings, onCollect: showCount }),
   createCarousel('/models/carousel.glb', carouselSpot),
   createTower('/models/tower.glb', towerSpot),
   createSeesaw('/models/seesaw.glb', seesawSpot),
+  createSpringRider('/models/springrider.glb', springRiderSpot),
 ]);
-scene.add(flowers.group, mushrooms.group, carousel.group, tower.group, seesaw.group);
+scene.add(flowers.group, mushrooms.group, carousel.group, tower.group, seesaw.group, springRider.group);
 scene.add(character.root);
 createGaitPanel(gait);
 
@@ -157,7 +161,14 @@ renderer.setAnimationLoop(() => {
   tower.update(dt, player, before);
   // Tips the seesaw towards your weight.
   seesaw.update(dt, player, before);
-  const floor = Math.max(carousel.floorAt(player.position), tower.floorAt(player.position), seesaw.floorAt(player.position));
+  // Rocks the spring rider. While you ride it, the move keys push the bike.
+  springRider.update(dt, player, before, dir);
+  const floor = Math.max(
+    carousel.floorAt(player.position),
+    tower.floorAt(player.position),
+    seesaw.floorAt(player.position),
+    springRider.floorAt(player.position),
+  );
 
   // The camera follows the player but keeps its orbit offset.
   const delta = player.position.clone().sub(before);
@@ -168,7 +179,9 @@ renderer.setAnimationLoop(() => {
   controls.target.set(player.position.x, 1 + cameraFloor, player.position.z);
   controls.update();
 
-  character.update(dt, speed, turnRate, floor);
+  // On the spring rider you do not walk, so stop the walk animation.
+  const riding = springRider.riding;
+  character.update(dt, riding ? 0 : speed, riding ? 0 : turnRate, floor);
   ground.follow(player.position);
   grass.update(clock.elapsedTime, player.position);
   flowers.update(clock.elapsedTime, player.position);
