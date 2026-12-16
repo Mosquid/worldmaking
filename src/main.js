@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createGround } from './ground.js';
-import { gait, loadCharacter } from './character.js';
+import { SIT, gait, loadCharacter } from './character.js';
 import { createGaitPanel } from './gaitPanel.js';
 import { createGrass } from './grass.js';
 import { createFlowers } from './flowers.js';
@@ -10,6 +10,7 @@ import { createCarousel } from './carousel.js';
 import { createTower } from './tower.js';
 import { createSeesaw } from './seesaw.js';
 import { createSpringRider } from './springRider.js';
+import { createSwing } from './swing.js';
 
 const TURN_RATE = 10; // how fast the heading closes on the input direction
 const MAX_TURN_SPEED = 7; // rad/s, about 0.45 s for a 180° turn
@@ -65,7 +66,9 @@ const towerSpot = { x: -4, z: 10, radius: 3.7, rotation: Math.PI };
 const seesawSpot = { x: 3, z: 9.5, radius: 1.7, rotation: Math.PI / 2 };
 // Turned half a turn, so its front points to the right at the start.
 const springRiderSpot = { x: 0.5, z: 7.5, radius: 0.8, rotation: Math.PI };
-const clearings = [carouselSpot, towerSpot, seesawSpot, springRiderSpot];
+// Turned a quarter turn, so the seats face the start point.
+const swingSpot = { x: -3, z: 4, radius: 1.7, rotation: Math.PI / 2 };
+const clearings = [carouselSpot, towerSpot, seesawSpot, springRiderSpot, swingSpot];
 
 const grass = createGrass({ clearings });
 scene.add(grass.group);
@@ -80,7 +83,7 @@ function showCount(n) {
   counter.classList.add('bump');
 }
 
-const [character, flowers, mushrooms, carousel, tower, seesaw, springRider] = await Promise.all([
+const [character, flowers, mushrooms, carousel, tower, seesaw, springRider, swing] = await Promise.all([
   loadCharacter('/models/character.glb'),
   createFlowers('/models/flowers.glb', { clearings }),
   createMushrooms('/models/mushroom.glb', { clearings, onCollect: showCount }),
@@ -88,18 +91,22 @@ const [character, flowers, mushrooms, carousel, tower, seesaw, springRider] = aw
   createTower('/models/tower.glb', towerSpot),
   createSeesaw('/models/seesaw.glb', seesawSpot),
   createSpringRider('/models/springrider.glb', springRiderSpot),
+  createSwing('/models/swing.glb', swingSpot),
 ]);
-scene.add(flowers.group, mushrooms.group, carousel.group, tower.group, seesaw.group, springRider.group);
+scene.add(flowers.group, mushrooms.group, carousel.group, tower.group, seesaw.group, springRider.group, swing.group);
 scene.add(character.root);
 createGaitPanel(gait);
 
 const keys = new Set();
+let sitting = false; // C sits down on the spot; C again, a move key or a jump stands you up
 addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'Space') {
     e.preventDefault();
+    sitting = false;
     if (!e.repeat) character.jump();
   }
+  if (e.code === 'KeyC' && !e.repeat) sitting = !sitting;
   if (e.code === 'KeyE' && !e.repeat) carousel.push(character.root.position, character.root.rotation.y);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -133,6 +140,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const dir = readInput();
   const moving = dir.lengthSq() > 0;
+  if (moving) sitting = false;
   const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const targetSpeed = moving ? (running ? gait.runSpeed : gait.walkSpeed) : 0;
   const player = character.root;
@@ -149,7 +157,8 @@ renderer.setAnimationLoop(() => {
   }
   // Slow down while facing away from the input, so a reversal is a pivot, not a wide loop.
   const facing = Math.max(0, Math.cos(headingError));
-  speed = THREE.MathUtils.damp(speed, targetSpeed * (0.25 + 0.75 * facing), 6, dt);
+  // Sitting stops you at once, so you do not slide on your bottom.
+  speed = sitting ? 0 : THREE.MathUtils.damp(speed, targetSpeed * (0.25 + 0.75 * facing), 6, dt);
   // Move along the facing direction so turns look natural.
   const step = speed * dt;
   const before = player.position.clone();
@@ -163,11 +172,14 @@ renderer.setAnimationLoop(() => {
   seesaw.update(dt, player, before);
   // Rocks the spring rider. While you ride it, the move keys push the bike.
   springRider.update(dt, player, before, dir);
+  // Swings the two seats. While you sit in one, forward and back push it.
+  swing.update(dt, player, before, dir);
   const floor = Math.max(
     carousel.floorAt(player.position),
     tower.floorAt(player.position),
     seesaw.floorAt(player.position),
     springRider.floorAt(player.position),
+    swing.floorAt(player.position),
   );
 
   // The camera follows the player but keeps its orbit offset.
@@ -179,9 +191,10 @@ renderer.setAnimationLoop(() => {
   controls.target.set(player.position.x, 1 + cameraFloor, player.position.z);
   controls.update();
 
-  // On the spring rider you do not walk, so stop the walk animation.
-  const riding = springRider.riding;
-  character.update(dt, riding ? 0 : speed, riding ? 0 : turnRate, floor);
+  // On the spring rider and on the swing you do not walk, so stop the walk animation and sit on the seat.
+  const riding = springRider.riding || swing.riding;
+  const sitPose = springRider.riding ? SIT.seat : swing.riding ? SIT.swing : sitting ? SIT.ground : null;
+  character.update(dt, riding ? 0 : speed, riding ? 0 : turnRate, floor, sitPose);
   ground.follow(player.position);
   grass.update(clock.elapsedTime, player.position);
   flowers.update(clock.elapsedTime, player.position);

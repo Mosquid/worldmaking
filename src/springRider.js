@@ -66,7 +66,7 @@ export async function createSpringRider(url, { x = 0, z = 0, rotation = 0 } = {}
 
   return {
     group,
-    // True while you sit on the bike. main.js then stops the walk animation.
+    // True while you sit on the bike. main.js then stops the walk and shows the seated pose.
     get riding() {
       return riding;
     },
@@ -105,6 +105,12 @@ export async function createSpringRider(url, { x = 0, z = 0, rotation = 0 } = {}
         p.x = seat.x;
         p.z = seat.z;
         player.rotation.y = heading;
+        // Rock with the bike. Pitch tips you forward, roll leans you to the side.
+        player.rotation.x = pitch;
+        player.rotation.z = roll;
+      } else if (wasRiding) {
+        player.rotation.x = 0;
+        player.rotation.z = 0;
       }
 
       // The bike is a wall when you stand next to it on the ground. Go back to where you were.

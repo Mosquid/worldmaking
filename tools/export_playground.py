@@ -17,24 +17,31 @@ PIECES = {
     'tower': (-0.5, 3.9, -2.95, 3.65),  # the play house with the slide and two sets of steps
     'seesaw': (0.4, 1.4, -6.6, -3.2),  # the plank is 3 m long
     'springrider': (2.45, 3.75, -5.35, -4.75),  # the little motorbike on a spring
+    'swing': (-1.9, -0.2, -3.7, -0.9),  # two seats on one frame, 2.6 m long
 }
 
 # A part that moves in the game gets its own object, named "<piece>_<part>". It is turned
 # level and its origin is put on its pivot, so three.js can turn it around that point.
-# static(lo, hi): True for the loose parts (by their bounding box) that do not move.
+# moves(lo, hi): True for the loose parts (by their bounding box) that belong to this moving part.
 MOVING = {
-    'seesaw': dict(
+    'seesaw': [dict(
         part='plank',
-        static=lambda lo, hi: hi.z < 0.48 and lo.y > -5.25 and hi.y < -4.6,  # the stand and its axle
+        moves=lambda lo, hi: not (hi.z < 0.48 and lo.y > -5.25 and hi.y < -4.6),  # all but the stand and its axle
         pivot=Vector((0.875, -4.915, 0.445)),  # the middle of the axle
         tilt=math.atan2(0.66, 2.94),  # the plank rises 0.66 m over its 2.94 m length
-    ),
-    'springrider': dict(
+    )],
+    'springrider': [dict(
         part='body',
-        static=lambda lo, hi: hi.z < 0.03,  # only the plate on the ground stays still
+        moves=lambda lo, hi: hi.z >= 0.03,  # only the plate on the ground stays still
         pivot=Vector((3.11, -5.048, 0.022)),  # the bottom of the spring
         tilt=0,
-    ),
+    )],
+    # Two seats. Each one hangs on two bars from the top beam, and turns around the middle of the beam.
+    # The frame and the beam are longer than one seat, so they match neither seat and stay still.
+    'swing': [
+        dict(part='seat_a', moves=lambda lo, hi: lo.y > -3.2 and hi.y < -2.5, pivot=Vector((-1.07, -2.845, 2.42)), tilt=0),
+        dict(part='seat_b', moves=lambda lo, hi: lo.y > -2.1 and hi.y < -1.4, pivot=Vector((-1.07, -1.755, 2.42)), tilt=0),
+    ],
 }
 name = sys.argv[sys.argv.index('--') + 1]
 X_MIN, X_MAX, Y_MIN, Y_MAX = PIECES[name]
@@ -101,19 +108,19 @@ obj.data.transform(Matrix.Translation(-shift))
 obj.name = name
 objects = [obj]
 
-# Split off the moving part, turn it level around its pivot, and put its origin there.
-if name in MOVING:
-    m = MOVING[name]
+# Split off each moving part, turn it level around its pivot, and put its origin there.
+for m in MOVING.get(name, []):
     pivot = m['pivot'] - shift
     part = obj.copy()
     part.data = obj.data.copy()
     bpy.context.scene.collection.objects.link(part)
-    keep_parts(obj, lambda lo, hi: m['static'](lo + shift, hi + shift))
-    keep_parts(part, lambda lo, hi: not m['static'](lo + shift, hi + shift))
+    keep_parts(part, lambda lo, hi: m['moves'](lo + shift, hi + shift))
     part.data.transform(Matrix.Rotation(m['tilt'], 4, 'X') @ Matrix.Translation(-pivot))
     part.location = pivot
     part.name = name + '_' + m['part']
     objects.append(part)
+# What no moving part took stays in the first object.
+keep_parts(obj, lambda lo, hi: not any(m['moves'](lo + shift, hi + shift) for m in MOVING.get(name, [])))
 
 # Remove the material slots that no face uses any more.
 for o in objects:

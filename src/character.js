@@ -7,6 +7,19 @@ const Z = new THREE.Vector3(0, 0, 1);
 const { clamp, lerp, damp } = THREE.MathUtils;
 const STEP_DOWN = 0.2; // metres; a smaller drop in the floor is a step, a bigger one is a fall
 
+// Sit poses. The floor is where you sit: the grass, or the top of a seat.
+// drop: metres the hips go down (the hip bone is 0.85 m above the feet).
+// thigh, knee, reach (arms), lean: radians. Negative thigh and reach move the legs and arms forward.
+export const SIT = {
+  // On the spring rider: feet hang down, hands forward to the handlebars.
+  seat: { drop: 0.75, thigh: -1.35, knee: 1.6, reach: -0.9, lean: 0.25 },
+  // On the swing: lower legs hang down in front of the seat, hands up to the bars.
+  swing: { drop: 0.75, thigh: -1.4, knee: 1.3, reach: -0.7, lean: 0 },
+  // On the grass: legs out in front, lean back a little on the hands.
+  ground: { drop: 0.78, thigh: -1.45, knee: 0.15, reach: 0.5, lean: -0.2 },
+};
+const STAND = { drop: 0, thigh: 0, knee: 0, reach: 0, lean: 0 };
+
 // Gait tuning. Each pair is [walk value, run value]; the gait blends between them by speed.
 // Angles are radians, distances are metres. main.js shows these values as sliders.
 export const gait = {
@@ -77,6 +90,8 @@ export async function loadCharacter(url) {
 
   const root = new THREE.Group();
   root.add(model);
+  // Turn first, then tilt: a tilt (the spring rider rocks you) then leans along the facing.
+  root.rotation.order = 'YXZ';
   root.updateMatrixWorld(true);
 
   const bones = {};
@@ -118,6 +133,7 @@ export async function loadCharacter(url) {
   let move = 0; // 0 = idle, 1 = moving
   let run = 0; // 0 = walk, 1 = run
   let air = 0; // 0 = on the ground, 1 = airborne pose
+  const sit = { ...STAND }; // the sit pose now; it moves smoothly towards the chosen pose
   let time = 0;
   let prevBob = 0;
 
@@ -184,9 +200,12 @@ export async function loadCharacter(url) {
 
   // speed: horizontal speed in m/s. turnRate: yaw speed in rad/s. dt: seconds.
   // floor: height of the ground under the feet in metres.
-  function update(dt, speed, turnRate = 0, floor = 0) {
+  // sitPose: one of the SIT poses while you sit, or null while you stand.
+  function update(dt, speed, turnRate = 0, floor = 0, sitPose = null) {
     time += dt;
     const squash = updateJump(dt, floor);
+    const sitTarget = sitPose ?? STAND;
+    for (const k in sit) sit[k] = damp(sit[k], sitTarget[k], 12, dt);
     const grounded = 1 - air;
 
     // Turning on the spot still takes steps: count the turn as some ground speed for the legs.
@@ -206,7 +225,7 @@ export async function loadCharacter(url) {
     const bob = -g('bounce') * (1 - Math.abs(Math.cos(phase - 0.3)));
     const breathe = Math.sin(time * 1.6) * (1 - move) * grounded;
     // Crouch and landing lower the hips; the legs bend below to keep the feet down.
-    model.position.y = baseY + bob - squash * 0.16;
+    model.position.y = baseY + bob - squash * 0.16 - sit.drop;
     model.getWorldQuaternion(modelInv).invert();
 
     // Lean into turns, with a little lag. Only real forward speed makes a lean, and it has a limit.
@@ -225,8 +244,8 @@ export async function loadCharacter(url) {
     const airThigh = -air * 1.0;
     const airKnee = air * 1.6;
     for (const [side, l, tuck] of [['L', L, 1], ['R', R, 0.7]]) {
-      const thigh = l.thigh + sqThigh + airThigh * tuck;
-      const knee = l.knee + sqKnee + airKnee * tuck;
+      const thigh = l.thigh + sqThigh + airThigh * tuck + sit.thigh;
+      const knee = l.knee + sqKnee + airKnee * tuck + sit.knee;
       pose(`DEF-thigh.${side}`, [X, thigh], [Z, -hipDrop]);
       pose(`DEF-shin.${side}`, [X, knee]);
       pose(`DEF-foot.${side}`, [X, l.foot - squash * 0.55 + air * 0.35]);
@@ -234,7 +253,7 @@ export async function loadCharacter(url) {
     }
 
     // Upper body: lean forward with speed and in a crouch, chest twists against the hips.
-    const lean = g('lean') + squash * 0.35 - air * 0.05;
+    const lean = g('lean') + squash * 0.35 - air * 0.05 + sit.lean;
     const chestTwist = s * g('chestTwist');
     pose('DEF-spine.001', [X, lean * 0.5]);
     pose('DEF-spine.002', [X, lean * 0.5 + breathe * 0.02], [Y, -hipTwist * 0.6], [Z, -hipDrop * 0.7]);
@@ -258,7 +277,7 @@ export async function loadCharacter(url) {
     const elbow = 0.25 + g('elbow') + air * 0.4;
     for (const [side, sign] of [['L', 1], ['R', -1]]) {
       const armS = s * sign; // > 0: this arm swings back
-      const shoulderTarget = armS * swing + squash * 0.7 - air * 0.35;
+      const shoulderTarget = armS * swing + squash * 0.7 - air * 0.35 + sit.reach;
       const forearmTarget = -(elbow + g('elbowSwing') * Math.max(0, -armS));
       const forearm = springs[`forearm${side}`].step(forearmTarget, dt);
       // The hand trails the arm: the spring's distance behind the swing.

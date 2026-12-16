@@ -7,7 +7,7 @@ Add a line on the day you add an asset.
 
 All models come from [Blend Swap](https://www.blendswap.com). Most are under a Creative Commons
 Attribution (CC-BY) licence. That licence permits use and changes, if the maker gets credit.
-The merry-go-round, the slide tower, the seesaw and the spring rider are under CC0, which needs no credit. We give it anyway.
+The merry-go-round, the slide tower, the seesaw, the spring rider and the swing set are under CC0, which needs no credit. We give it anyway.
 Thank you to the makers.
 
 | File in the game | Original work | Maker | Licence | What this kit changed |
@@ -19,6 +19,7 @@ Thank you to the makers.
 | `public/models/tower.glb` | [Playground](http://www.blendswap.com/blends/view/91028) (Blend #91028) | Not named in the downloaded licence file | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Kept the play house with the slide only. Replaced the materials with plain colours |
 | `public/models/seesaw.glb` | [Playground](http://www.blendswap.com/blends/view/91028) (Blend #91028) | Not named in the downloaded licence file | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Kept the seesaw only. Made the plank a separate part and turned it level. Replaced the materials with plain colours |
 | `public/models/springrider.glb` | [Playground](http://www.blendswap.com/blends/view/91028) (Blend #91028) | Not named in the downloaded licence file | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Kept the spring rider only. Made the spring and the bike a separate part with its origin at the bottom of the spring. Replaced the materials with plain colours |
+| `public/models/swing.glb` | [Playground](http://www.blendswap.com/blends/view/91028) (Blend #91028) | Not named in the downloaded licence file | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Kept the swing set only. Made each seat with its two bars a separate part with its origin on the top beam. Replaced the materials with plain colours |
 
 The scripts in `tools/` made these files from the original `.blend` files.
 The `.blend` files are not in the repository (`.gitignore` excludes them): one is larger than 60 MB.
