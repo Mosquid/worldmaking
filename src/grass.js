@@ -11,7 +11,7 @@ import * as THREE from 'three';
 // particles, which glTF cannot hold, so the blades are made here.
 
 const SEGMENTS = 4;
-const MAX_CLEARINGS = 5; // how many circles without grass the shader checks
+const MAX_CLEARINGS = 10; // how many circles without grass the shader checks
 
 function bladeGeometry() {
   // A tapered strip from y = 0 to y = 1, width 1 at the base, closing to a point.
@@ -164,6 +164,11 @@ export function createGrass({ size = 28, density = 1, clearings = [] } = {}) {
     group,
     uniforms,
     update(time, player) {
+      // The cottage moves each round. Keep its clearing in sync with the flowers.
+      for (let i = 0; i < clearings.length; i++) {
+        const c = clearings[i];
+        uniforms.uClear.value[i].set(c.x, c.z, c.radius);
+      }
       uniforms.uTime.value = time;
       uniforms.uPlayer.value.copy(player);
     },

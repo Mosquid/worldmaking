@@ -104,6 +104,13 @@ export async function createTower(url, { x = 0, z = 0, rotation = 0 } = {}) {
 
   return {
     group,
+    hint(p) {
+      const l = toLocal(p.x, p.z);
+      if (p.y > DECK - 0.1 && heightAt(l.x, l.z, p.y + STEP)) return 'Walk onto the slide to glide down';
+      if (Math.hypot(l.x + 2.05, l.z) < 1.2 || Math.hypot(l.x - 1.2, l.z + 3.26) < 1.2)
+        return 'Walk up the ladder to reach the slide';
+      return '';
+    },
     // Height of the ground under the feet: the surface you stand on, or 0 on the grass.
     floorAt(p) {
       const l = toLocal(p.x, p.z);

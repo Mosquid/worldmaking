@@ -1,11 +1,12 @@
+import { SIT } from './character.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // The swing set with two seats, from the Blend Swap "Playground" file (tools/export_playground.py).
 //
-// Jump onto a seat to sit in it. While you sit, the move keys do not walk:
+// Press E or jump onto a seat to sit in it. While you sit, the move keys do not walk:
 // forward and back push the seat, and gravity pulls it back down. That is a pendulum.
-// Push forward on the way forward and back on the way back to go higher. Jump to get off.
+// Push forward on the way forward and back on the way back to go higher. Press E or jump to get off.
 
 const SEAT_DROP = 1.79; // metres from the middle of the top beam down to the top of the seat
 const SEAT_BACK = 0.05; // metres; you sit this far behind the middle of the seat
@@ -17,7 +18,6 @@ const DAMPING = 0.25; // per second; higher stops the swing sooner
 const PUSH = 3; // rad/s² when you hold forward or back
 const LAND_KICK = 0.4; // rad/s; landing on the seat sets it going a little
 const MAX_ANGLE = 1.1; // radians (63°), the seat goes no higher
-const LET_GO = 1; // seconds after you jump off before the seat can catch you again
 const STEP = 0.3; // metres; you can step up this much, so the seat needs a jump
 
 export async function createSwing(url, { x = 0, z = 0, rotation = 0 } = {}) {
@@ -37,10 +37,10 @@ export async function createSwing(url, { x = 0, z = 0, rotation = 0 } = {}) {
 
   // The export script made each seat (with its two bars) one object, with its origin on the top beam.
   // angle: radians, 0 hangs straight down, + is forwards. spin: rad/s.
-  // letGo: seconds left in which the seat does not catch you (you just jumped off).
+  let selected = null;
   const seats = ['swing_seat_a', 'swing_seat_b'].map((name) => {
     const node = model.getObjectByName(name);
-    return { node, angle: 0, spin: 0, riding: false, letGo: 0, top: new THREE.Vector3(), restX: node.position.x, restZ: node.position.z };
+    return { node, angle: 0, spin: 0, top: new THREE.Vector3(), restX: node.position.x, restZ: node.position.z };
   });
   const SIT_POINT = new THREE.Vector3(-SEAT_BACK, -SEAT_DROP, 0); // where you sit, from the seat's origin
   function findTop(s) {
@@ -60,33 +60,54 @@ export async function createSwing(url, { x = 0, z = 0, rotation = 0 } = {}) {
     return local;
   }
 
-  function onSeat(s, p) {
-    return s.letGo <= 0 && Math.hypot(p.x - s.top.x, p.z - s.top.z) < SEAT_RADIUS;
+  function gap(s, p) {
+    return Math.hypot(p.x - s.top.x, p.z - s.top.z);
+  }
+
+  function closest(p) {
+    return gap(seats[0], p) <= gap(seats[1], p) ? seats[0] : seats[1];
   }
 
   return {
     group,
-    // True while you sit in a seat. main.js then stops the walk and shows the seated pose.
-    get riding() {
-      return seats[0].riding || seats[1].riding;
+    action: 'sit on the swing',
+    help: 'W / S: swing · E: get off',
+    pose: SIT.swing,
+    distance(p) {
+      const d = gap(closest(p), p);
+      return d <= 1 ? d : Infinity;
+    },
+    landed(p) {
+      const s = closest(p);
+      return gap(s, p) < SEAT_RADIUS && Math.abs(p.y - s.top.y) < 0.05;
+    },
+    start(p) {
+      selected = closest(p);
+      selected.spin += LAND_KICK;
+    },
+    stop(p) {
+      // Step out on the side away from the other seat.
+      const side = Math.sign(selected.restZ) * 0.7;
+      p.x += side * sin;
+      p.z += side * cos;
+      selected = null;
+    },
+    use(player) {
+      player.position.x = selected.top.x;
+      player.position.z = selected.top.z;
+      player.rotation.set(-selected.angle, heading, 0);
+      return selected.top.y;
     },
     // Height of the ground under the feet: the seat if you are on it, else 0.
     floorAt(p) {
-      for (const s of seats) if (onSeat(s, p) && s.top.y <= p.y + STEP) return s.top.y;
+      for (const s of seats) if (gap(s, p) < SEAT_RADIUS && s.top.y <= p.y + STEP) return s.top.y;
       return 0;
     },
-    // player: the character's root object. before: its position at the start of this frame.
-    // dir: the direction of the move keys in the world (zero when no key is down).
-    update(dt, player, before, dir) {
+    update(dt, player, before, input) {
       const p = player.position;
       for (const s of seats) {
-        const wasRiding = s.riding;
-        s.letGo -= dt;
-        s.riding = onSeat(s, p) && Math.abs(p.y - s.top.y) < 0.05;
-        if (s.riding && !wasRiding) s.spin += LAND_KICK;
-
-        // A pendulum: gravity pulls the seat back to the lowest point, harder the higher it is.
-        const push = s.riding ? PUSH * toLocal(dir.x, dir.z).x : 0;
+        // Gravity pulls each pendulum back to its lowest point.
+        const push = s === selected ? PUSH * input.forward : 0;
         s.spin += (push - (GRAVITY / SEAT_DROP) * Math.sin(s.angle)) * dt;
         s.spin *= Math.exp(-DAMPING * dt);
         s.angle += s.spin * dt;
@@ -98,17 +119,7 @@ export async function createSwing(url, { x = 0, z = 0, rotation = 0 } = {}) {
 
         // Find the seat after the swing, and keep the rider on it, facing the front.
         findTop(s);
-        if (s.riding) {
-          p.x = s.top.x;
-          p.z = s.top.z;
-          player.rotation.y = heading;
-          // Lean with the bars: back when the seat is in front, forward when it is behind.
-          player.rotation.x = -s.angle;
-        } else if (wasRiding) {
-          // You jumped off. Without this pause, the seat swings back under you and you land in it again.
-          s.letGo = LET_GO;
-          player.rotation.x = 0;
-        }
+        if (selected) continue;
 
         // A seat that hangs still is a wall when you stand next to it on the ground.
         // A seat that swings is not: it would trap you each time it came past.

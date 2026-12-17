@@ -13,6 +13,10 @@ project = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Found by listing the loose parts of the mesh. A loose part that sticks out of the box
 # (a leg of the swing next to the tower, for example) is not kept.
 PIECES = {
+    'bench': (1.7, 3.9, -7.2, -6.5),
+    'parallelbars': (-1.4, -0.5, -7.3, -5.6),
+    'pullupbars': (-7, -2, 1.9, 2.1),
+    'climbingframe': (-4, -2.9, -7.2, -3),
     'carousel': (3.9, 6.3, -4.5, -2.1),  # the merry-go-round, 2 m wide
     'tower': (-0.5, 3.9, -2.95, 3.65),  # the play house with the slide and two sets of steps
     'seesaw': (0.4, 1.4, -6.6, -3.2),  # the plank is 3 m long

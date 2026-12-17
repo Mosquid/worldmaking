@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// The merry-go-round from the Blend Swap "Playground" file (tools/export_carousel.py).
+// The merry-go-round from the Blend Swap "Playground" file (tools/export_playground.py).
 // It stands at one fixed spot in the world.
 //
-// - Press E next to it (or at the wheel in the middle) to push it. Each push makes it
-//   turn faster, and friction slows it down again.
+// - Press E to board, then A or D to spin. Let go to coast.
 // - The rail is solid while you are lower than its top. Jump over it to get on or off.
 // - On the platform, it carries you around: your position and your facing turn with it.
 
@@ -15,7 +14,7 @@ const FLOOR = 0.1; // metres, the height of the platform floor
 const POST_RADIUS = 0.2; // metres, the post and wheel in the middle
 const PLAYER_RADIUS = 0.3; // metres, how wide the character is around its feet
 const REACH = 0.4; // metres between the character and the rail that still count as "next to it"
-const PUSH = 1.2; // rad/s added by one push
+const PUSH = 3; // rad/s² while holding A or D
 const MAX_SPIN = 6; // rad/s, about one turn per second
 const FRICTION = 0.25; // per second; higher stops it sooner
 
@@ -33,6 +32,7 @@ export async function createCarousel(url, { x = 0, z = 0 } = {}) {
   group.position.set(x, 0, z);
   group.add(model);
 
+  let boardingAngle = 0; // radians around the platform, measured from its own front
   let spin = 0; // rad/s, positive turns anticlockwise seen from above
 
   // Keep the distance from the centre between `min` and `max` by moving the player
@@ -43,6 +43,10 @@ export async function createCarousel(url, { x = 0, z = 0 } = {}) {
     const dist = Math.hypot(dx, dz);
     const r = THREE.MathUtils.clamp(dist, min, max);
     if (r === dist) return;
+    if (!dist) {
+      p.z = z + min;
+      return;
+    }
     p.x = x + (dx / dist) * r;
     p.z = z + (dz / dist) * r;
   }
@@ -54,22 +58,32 @@ export async function createCarousel(url, { x = 0, z = 0 } = {}) {
     floorAt(p) {
       return Math.hypot(p.x - x, p.z - z) < RADIUS ? FLOOR : 0;
     },
-    // A push turns it in the direction the player faces along the rim.
-    // Facing straight at the centre gives no clear direction, so it then turns anticlockwise.
-    push(player, yaw) {
-      const dx = player.x - x;
-      const dz = player.z - z;
-      if (Math.hypot(dx, dz) > RADIUS + PLAYER_RADIUS + REACH || player.y > FLOOR + 0.2) return;
-      // Which way does the rail move under the player's hands when it turns anticlockwise?
-      // The answer is (dz, -dx). Compare it with the facing direction (sin yaw, cos yaw).
-      const along = Math.sin(yaw) * dz - Math.cos(yaw) * dx;
-      spin = THREE.MathUtils.clamp(spin + (along >= 0 ? PUSH : -PUSH), -MAX_SPIN, MAX_SPIN);
+    action: 'board the merry-go-round',
+    help: 'A / D: spin · E: get off',
+    distance(p) {
+      const gap = Math.max(0, Math.hypot(p.x - x, p.z - z) - RADIUS);
+      return gap <= PLAYER_RADIUS + REACH ? gap : Infinity;
     },
-    // player: the character's root object. Call this after the player moved.
-    update(dt, player) {
+    start(p) {
+      boardingAngle = Math.atan2(p.x - x, p.z - z) - model.rotation.y;
+    },
+    use(player) {
+      const angle = model.rotation.y + boardingAngle;
+      const r = (POST_RADIUS + RADIUS) / 2;
+      player.position.x = x + r * Math.sin(angle);
+      player.position.z = z + r * Math.cos(angle);
+      player.rotation.y = angle + Math.PI;
+      return FLOOR;
+    },
+    stop(p) {
+      keepBetween(p, RADIUS + PLAYER_RADIUS + 0.1, Infinity);
+    },
+    update(dt, player, before, input) {
+      if (input) spin = THREE.MathUtils.clamp(spin + input.right * PUSH * dt, -MAX_SPIN, MAX_SPIN);
       spin *= Math.exp(-FRICTION * dt);
       const turn = spin * dt;
       model.rotation.y += turn;
+      if (input) return; // use() places the rider after the platform turns
 
       const p = player.position;
       const inside = Math.hypot(p.x - x, p.z - z) < RADIUS;

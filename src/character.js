@@ -11,6 +11,7 @@ const STEP_DOWN = 0.2; // metres; a smaller drop in the floor is a step, a bigge
 // drop: metres the hips go down (the hip bone is 0.85 m above the feet).
 // thigh, knee, reach (arms), lean: radians. Negative thigh and reach move the legs and arms forward.
 export const SIT = {
+  bench: { drop: 0.75, thigh: -1.5, knee: 1.5, reach: -0.25, lean: 0 },
   // On the spring rider: feet hang down, hands forward to the handlebars.
   seat: { drop: 0.75, thigh: -1.35, knee: 1.6, reach: -0.9, lean: 0.25 },
   // On the swing: lower legs hang down in front of the seat, hands up to the bars.
@@ -244,8 +245,9 @@ export async function loadCharacter(url) {
     const airThigh = -air * 1.0;
     const airKnee = air * 1.6;
     for (const [side, l, tuck] of [['L', L, 1], ['R', R, 0.7]]) {
-      const thigh = l.thigh + sqThigh + airThigh * tuck + sit.thigh;
-      const knee = l.knee + sqKnee + airKnee * tuck + sit.knee;
+      const climb = (sitPose?.climb ?? 0) * (side === 'L' ? 1 : -1);
+      const thigh = l.thigh + sqThigh + airThigh * tuck + sit.thigh + climb;
+      const knee = l.knee + sqKnee + airKnee * tuck + sit.knee - climb;
       pose(`DEF-thigh.${side}`, [X, thigh], [Z, -hipDrop]);
       pose(`DEF-shin.${side}`, [X, knee]);
       pose(`DEF-foot.${side}`, [X, l.foot - squash * 0.55 + air * 0.35]);
@@ -274,10 +276,10 @@ export async function loadCharacter(url) {
     // Rest pose is an A-pose; lower the arms to the sides, a bit less when running.
     const armDown = gait.armDown - 0.12 * run - air * 0.75;
     const swing = g('armSwing');
-    const elbow = 0.25 + g('elbow') + air * 0.4;
+    const elbow = sitPose?.elbow ?? (0.25 + g('elbow') + air * 0.4);
     for (const [side, sign] of [['L', 1], ['R', -1]]) {
       const armS = s * sign; // > 0: this arm swings back
-      const shoulderTarget = armS * swing + squash * 0.7 - air * 0.35 + sit.reach;
+      const shoulderTarget = armS * swing + squash * 0.7 - air * 0.35 + sit.reach - sign * (sitPose?.climb ?? 0) * 0.5;
       const forearmTarget = -(elbow + g('elbowSwing') * Math.max(0, -armS));
       const forearm = springs[`forearm${side}`].step(forearmTarget, dt);
       // The hand trails the arm: the spring's distance behind the swing.
@@ -290,5 +292,5 @@ export async function loadCharacter(url) {
   }
 
   update(0, 0);
-  return { root, update, jump };
+  return { root, update, jump, get grounded() { return jumpState === 'ground'; } };
 }

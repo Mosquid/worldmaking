@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createInteractions } from './interactions.js';
 import { createGround } from './ground.js';
 import { SIT, gait, loadCharacter } from './character.js';
 import { createGaitPanel } from './gaitPanel.js';
+import { createCottageSearch } from './cottage.js';
 import { createGrass } from './grass.js';
 import { createFlowers } from './flowers.js';
 import { createMushrooms } from './mushrooms.js';
@@ -10,6 +12,7 @@ import { createCarousel } from './carousel.js';
 import { createTower } from './tower.js';
 import { createSeesaw } from './seesaw.js';
 import { createSpringRider } from './springRider.js';
+import { createPlayground, spots } from './playground.js';
 import { createSwing } from './swing.js';
 
 const TURN_RATE = 10; // how fast the heading closes on the input direction
@@ -68,7 +71,12 @@ const seesawSpot = { x: 3, z: 9.5, radius: 1.7, rotation: Math.PI / 2 };
 const springRiderSpot = { x: 0.5, z: 7.5, radius: 0.8, rotation: Math.PI };
 // Turned a quarter turn, so the seats face the start point.
 const swingSpot = { x: -3, z: 4, radius: 1.7, rotation: Math.PI / 2 };
-const clearings = [carouselSpot, towerSpot, seesawSpot, springRiderSpot, swingSpot];
+const clearings = [carouselSpot, towerSpot, seesawSpot, springRiderSpot, swingSpot, ...spots];
+
+const searchButton = document.getElementById('search');
+const cottage = createCottageSearch(clearings, searchButton);
+clearings.push(cottage.spot);
+scene.add(cottage.group);
 
 const grass = createGrass({ clearings });
 scene.add(grass.group);
@@ -83,7 +91,7 @@ function showCount(n) {
   counter.classList.add('bump');
 }
 
-const [character, flowers, mushrooms, carousel, tower, seesaw, springRider, swing] = await Promise.all([
+const [character, flowers, mushrooms, carousel, tower, seesaw, springRider, swing, ...pieces] = await Promise.all([
   loadCharacter('/models/character.glb'),
   createFlowers('/models/flowers.glb', { clearings }),
   createMushrooms('/models/mushroom.glb', { clearings, onCollect: showCount }),
@@ -92,22 +100,38 @@ const [character, flowers, mushrooms, carousel, tower, seesaw, springRider, swin
   createSeesaw('/models/seesaw.glb', seesawSpot),
   createSpringRider('/models/springrider.glb', springRiderSpot),
   createSwing('/models/swing.glb', swingSpot),
+  ...spots.map(createPlayground),
 ]);
 scene.add(flowers.group, mushrooms.group, carousel.group, tower.group, seesaw.group, springRider.group, swing.group);
-scene.add(character.root);
+scene.add(character.root, ...pieces.map(piece => piece.group));
 createGaitPanel(gait);
 
+const hint = document.getElementById('hint');
+const rides = [carousel, seesaw, springRider, swing];
+const interactions = createInteractions(character, [...rides, ...pieces], hint);
+const input = { forward: 0, right: 0 };
 const keys = new Set();
+function startSearch() {
+  if (searchButton.disabled) return;
+  cottage.start(character.root.position);
+  mushrooms.clearSpot(cottage.spot);
+}
+searchButton.addEventListener('click', startSearch);
 let sitting = false; // C sits down on the spot; C again, a move key or a jump stands you up
 addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'Space') {
     e.preventDefault();
     sitting = false;
-    if (!e.repeat) character.jump();
+    if (!e.repeat) interactions.jump();
   }
-  if (e.code === 'KeyC' && !e.repeat) sitting = !sitting;
-  if (e.code === 'KeyE' && !e.repeat) carousel.push(character.root.position, character.root.rotation.y);
+  if (e.repeat) return;
+  if (e.code === 'KeyF') startSearch();
+  if (!interactions.active && e.code === 'KeyC' && character.grounded) sitting = !sitting;
+  if (e.code === 'KeyE') {
+    interactions.toggle();
+    if (interactions.active) sitting = false;
+  }
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -119,6 +143,8 @@ addEventListener('resize', () => {
 
 const forward = new THREE.Vector3();
 const right = new THREE.Vector3();
+const before = new THREE.Vector3();
+const delta = new THREE.Vector3();
 const move = new THREE.Vector3();
 const posLabel = document.getElementById('pos');
 const clock = new THREE.Clock();
@@ -128,6 +154,8 @@ let cameraFloor = 0; // follows the floor height smoothly, so the camera rises w
 function readInput() {
   const f = (keys.has('KeyW') || keys.has('ArrowUp')) - (keys.has('KeyS') || keys.has('ArrowDown'));
   const r = (keys.has('KeyD') || keys.has('ArrowRight')) - (keys.has('KeyA') || keys.has('ArrowLeft'));
+  input.forward = f;
+  input.right = r;
   // Movement is relative to the camera view, flattened onto the ground.
   camera.getWorldDirection(forward);
   forward.y = 0;
@@ -138,12 +166,15 @@ function readInput() {
 
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
+  const player = character.root;
+  before.copy(player.position);
+  interactions.beginFrame();
+  const active = interactions.active;
   const dir = readInput();
-  const moving = dir.lengthSq() > 0;
+  const moving = !active && dir.lengthSq() > 0;
   if (moving) sitting = false;
   const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const targetSpeed = moving ? (running ? gait.runSpeed : gait.walkSpeed) : 0;
-  const player = character.root;
   let turnRate = 0;
   let headingError = 0;
   if (moving) {
@@ -158,43 +189,37 @@ renderer.setAnimationLoop(() => {
   // Slow down while facing away from the input, so a reversal is a pivot, not a wide loop.
   const facing = Math.max(0, Math.cos(headingError));
   // Sitting stops you at once, so you do not slide on your bottom.
-  speed = sitting ? 0 : THREE.MathUtils.damp(speed, targetSpeed * (0.25 + 0.75 * facing), 6, dt);
+  speed = sitting || active ? 0 : THREE.MathUtils.damp(speed, targetSpeed * (0.25 + 0.75 * facing), 6, dt);
   // Move along the facing direction so turns look natural.
   const step = speed * dt;
-  const before = player.position.clone();
   player.position.x += Math.sin(player.rotation.y) * step;
   player.position.z += Math.cos(player.rotation.y) * step;
-  // Spins the merry-go-round, carries a rider, and keeps the player out of its rail.
-  carousel.update(dt, player);
-  // Walls, rails and the slide of the play house.
+  // Every ride keeps moving, but only the one in use gets the keys.
+  for (const ride of rides) ride.update(dt, player, before, ride === active ? input : null);
   tower.update(dt, player, before);
-  // Tips the seesaw towards your weight.
-  seesaw.update(dt, player, before);
-  // Rocks the spring rider. While you ride it, the move keys push the bike.
-  springRider.update(dt, player, before, dir);
-  // Swings the two seats. While you sit in one, forward and back push it.
-  swing.update(dt, player, before, dir);
-  const floor = Math.max(
-    carousel.floorAt(player.position),
-    tower.floorAt(player.position),
-    seesaw.floorAt(player.position),
-    springRider.floorAt(player.position),
-    swing.floorAt(player.position),
-  );
+  let pieceFloor = cottage.update(player.position, before);
+  for (const piece of pieces) {
+    if (piece !== active) pieceFloor = Math.max(pieceFloor, piece.update(player.position, before));
+  }
+  if (active) pieceFloor = active.use(player, input, dt);
+  let floor = Math.max(pieceFloor, tower.floorAt(player.position));
+  for (const ride of rides) floor = Math.max(floor, ride.floorAt(player.position));
 
   // The camera follows the player but keeps its orbit offset.
-  const delta = player.position.clone().sub(before);
+  delta.copy(player.position).sub(before);
   const nextFloor = THREE.MathUtils.damp(cameraFloor, floor, 4, dt);
   delta.y = nextFloor - cameraFloor;
   cameraFloor = nextFloor;
   camera.position.add(delta);
   controls.target.set(player.position.x, 1 + cameraFloor, player.position.z);
   controls.update();
+  cottage.view(player.position, camera.position);
 
-  // On the spring rider and on the swing you do not walk, so stop the walk animation and sit on the seat.
-  const riding = springRider.riding || swing.riding;
-  const sitPose = springRider.riding ? SIT.seat : swing.riding ? SIT.swing : sitting ? SIT.ground : null;
-  character.update(dt, riding ? 0 : speed, riding ? 0 : turnRate, floor, sitPose);
+  const sitPose = active?.pose ?? (sitting ? SIT.ground : null);
+  const wasGrounded = character.grounded;
+  character.update(dt, speed, turnRate, floor, sitPose);
+  if (!wasGrounded && character.grounded && !active) interactions.land();
+  interactions.updateHint(sitting, tower.hint(player.position));
   ground.follow(player.position);
   grass.update(clock.elapsedTime, player.position);
   flowers.update(clock.elapsedTime, player.position);

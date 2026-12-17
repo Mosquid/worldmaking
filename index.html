@@ -14,6 +14,13 @@
       }
       #counter.bump { animation: bump 0.3s ease-out; }
       @keyframes bump { 40% { transform: scale(1.25); background: rgba(214, 120, 40, 0.8); } }
+      #search {
+        position: fixed; left: 12px; bottom: 80px; padding: 8px 12px; border-radius: 6px;
+        border: 1px solid #ffffff55; color: white; background: #193e32e6; cursor: pointer;
+        font: 600 14px system-ui, sans-serif; font-variant-numeric: tabular-nums;
+      }
+      #search:enabled:hover { background: #28624e; }
+      #search:disabled { cursor: default; opacity: 1; }
       #hud {
         position: fixed; left: 12px; bottom: 12px; padding: 8px 12px; border-radius: 6px;
         background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 13px; line-height: 1.5; pointer-events: none;
@@ -22,7 +29,11 @@
   </head>
   <body>
     <div id="counter" aria-live="polite">🍄 <span id="count">0</span></div>
-    <div id="hud">WASD / arrows: walk &middot; Shift: run &middot; Space: jump &middot; C: sit &middot; Jump onto a swing seat, then W / S: swing &middot; E: push the merry-go-round (jump over its rail to ride) &middot; Drag: orbit camera &middot; Wheel: zoom<br /><span id="pos"></span></div>
+    <button id="search" type="button" aria-keyshortcuts="F">F · Find a cottage</button>
+    <div id="hud">
+      <strong id="hint"></strong><br />
+      Drag: orbit &middot; Wheel: zoom &nbsp; <span id="pos"></span>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

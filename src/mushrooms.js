@@ -105,6 +105,16 @@ export async function createMushrooms(url, { cellSize = 10, radius = 4, clearing
 
   return {
     group,
+    // A new building can cover mushrooms that were loaded before it appeared.
+    clearSpot(spot) {
+      for (const [key, m] of live) {
+        const p = m.root.position;
+        if (Math.hypot(p.x - spot.x, p.z - spot.z) < spot.radius + 0.3) {
+          group.remove(m.root);
+          live.delete(key);
+        }
+      }
+    },
     get count() {
       return count;
     },

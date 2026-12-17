@@ -1,11 +1,12 @@
+import { SIT } from './character.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // The little motorbike on a spring, from the Blend Swap "Playground" file (tools/export_playground.py).
 //
-// Jump onto the seat to ride it. While you ride, the move keys do not walk:
+// Press E or jump onto the seat to ride it. While you ride, the move keys do not walk:
 // they push the bike, and the spring pulls it back. Push forward and back in turns
-// to rock it more and more. Jump to get off.
+// to rock it more and more. Press E or jump to get off.
 
 const SEAT = new THREE.Vector3(-0.15, 0.641, 0); // metres, the top of the seat, from the bottom of the spring
 const SEAT_RADIUS = 0.2; // metres; land this close to the seat to ride
@@ -39,14 +40,14 @@ export async function createSpringRider(url, { x = 0, z = 0, rotation = 0 } = {}
   let roll = 0;
   let pitchSpin = 0; // rad/s
   let rollSpin = 0; // rad/s
-  let riding = false;
+
   const heading = rotation + Math.PI / 2; // the direction that the front of the bike points to
   const seat = new THREE.Vector3(); // the seat in world space, found again each frame
 
   const cos = Math.cos(rotation);
   const sin = Math.sin(rotation);
   const local = { x: 0, z: 0 };
-  // World direction -> along the bike (x, + is forward) and across it (z).
+  // World offset -> along the bike (x, + is forward) and across it (z).
   function toLocal(dx, dz) {
     local.x = dx * cos - dz * sin;
     local.z = dx * sin + dz * cos;
@@ -66,26 +67,38 @@ export async function createSpringRider(url, { x = 0, z = 0, rotation = 0 } = {}
 
   return {
     group,
-    // True while you sit on the bike. main.js then stops the walk and shows the seated pose.
-    get riding() {
-      return riding;
+    action: 'ride the motorbike',
+    help: 'WASD: rock · E: get off',
+    pose: SIT.seat,
+    distance(p) {
+      const gap = Math.hypot(p.x - x, p.z - z);
+      return gap <= 1.15 ? gap : Infinity;
+    },
+    landed(p) {
+      return onSeat(p) && Math.abs(p.y - seat.y) < 0.05;
+    },
+    start() {
+      pitchSpin += LAND_KICK;
+    },
+    stop(p) {
+      // Step sideways, clear of the moving seat.
+      p.x = x + sin * 0.75;
+      p.z = z + cos * 0.75;
+    },
+    use(player) {
+      player.position.x = seat.x;
+      player.position.z = seat.z;
+      player.rotation.set(pitch, heading, roll);
+      return seat.y;
     },
     // Height of the ground under the feet: the seat if you are on it, else 0.
     floorAt(p) {
       return onSeat(p) && seat.y <= p.y + STEP ? seat.y : 0;
     },
-    // player: the character's root object. before: its position at the start of this frame.
-    // dir: the direction of the move keys in the world (zero when no key is down).
-    update(dt, player, before, dir) {
+    update(dt, player, before, input) {
       const p = player.position;
-      const wasRiding = riding;
-      riding = onSeat(p) && Math.abs(p.y - seat.y) < 0.05;
-      if (riding && !wasRiding) pitchSpin += LAND_KICK;
-
-      // While you ride, the move keys push the bike instead of moving you.
-      const push = riding ? toLocal(dir.x, dir.z) : toLocal(0, 0);
-      pitchSpin = spring(pitch, pitchSpin, PUSH * push.x, dt);
-      rollSpin = spring(roll, rollSpin, PUSH * push.z, dt);
+      pitchSpin = spring(pitch, pitchSpin, PUSH * (input?.forward ?? 0), dt);
+      rollSpin = spring(roll, rollSpin, PUSH * (input?.right ?? 0), dt);
       pitch += pitchSpin * dt;
       roll += rollSpin * dt;
       if (Math.abs(pitch) > MAX_TILT) {
@@ -101,17 +114,7 @@ export async function createSpringRider(url, { x = 0, z = 0, rotation = 0 } = {}
       // Find the seat after the tilt, and keep the rider on it, facing the front.
       body.updateWorldMatrix(true, false);
       seat.copy(SEAT).applyMatrix4(body.matrixWorld);
-      if (riding) {
-        p.x = seat.x;
-        p.z = seat.z;
-        player.rotation.y = heading;
-        // Rock with the bike. Pitch tips you forward, roll leans you to the side.
-        player.rotation.x = pitch;
-        player.rotation.z = roll;
-      } else if (wasRiding) {
-        player.rotation.x = 0;
-        player.rotation.z = 0;
-      }
+      if (input) return;
 
       // The bike is a wall when you stand next to it on the ground. Go back to where you were.
       const l = toLocal(p.x - x, p.z - z);
